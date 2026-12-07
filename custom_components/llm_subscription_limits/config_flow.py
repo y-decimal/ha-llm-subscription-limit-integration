@@ -1,17 +1,27 @@
 """Setup and reauthentication for subscription providers."""
 
+import hashlib
+import uuid
+
 import probatio
 from homeassistant import config_entries
-from homeassistant.const import CONF_API_KEY
+from homeassistant.const import CONF_API_KEY, CONF_NAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .const import CONF_PROVIDER, DOMAIN, PROVIDER_GO
+from .const import CONF_INSTANCE, CONF_PROVIDER, DOMAIN, PROVIDER_GO
+
+# probatio is the current schema library; fall back to a required field if this
+# build has no Optional helper, so the module still imports on older versions.
+try:  # pragma: no cover - depends on the running Home Assistant
+    NAME_FIELD = probatio.Optional(CONF_NAME, default="OpenCode Go")
+except AttributeError:  # pragma: no cover
+    NAME_FIELD = probatio.Required(CONF_NAME)
 from .providers.opencode_go import AuthenticationError, EntitlementError, OpenCodeGoClient, ProviderError
 
 
 class SubscriptionFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Configure one OpenCode Go account; reserve separate entries for providers."""
+    """Configure one OpenCode Go account. Several logins may coexist."""
 
     VERSION = 1
 
@@ -27,22 +37,28 @@ class SubscriptionFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return None
 
     async def async_step_user(self, user_input=None):
-        """Set up the Go provider."""
-        await self.async_set_unique_id(PROVIDER_GO)
-        self._abort_if_unique_id_configured()
+        """Set up another Go login, named so the accounts stay distinguishable."""
+        error = None
         if user_input is not None:
+            key = user_input[CONF_API_KEY]
+            # The same key twice would just duplicate one account's sensors.
+            await self.async_set_unique_id(hashlib.sha256(key.encode()).hexdigest()[:16])
+            self._abort_if_unique_id_configured()
             error = await self._validate(user_input)
             if not error:
                 return self.async_create_entry(
-                    title="OpenCode Go",
-                    data={CONF_PROVIDER: PROVIDER_GO, CONF_API_KEY: user_input[CONF_API_KEY]},
+                    title=user_input.get(CONF_NAME) or "OpenCode Go",
+                    data={
+                        CONF_PROVIDER: PROVIDER_GO,
+                        CONF_API_KEY: key,
+                        CONF_INSTANCE: uuid.uuid4().hex[:8],
+                    },
                 )
-        else:
-            error = None
         return self.async_show_form(
             step_id="user",
             data_schema=probatio.Schema({
-                probatio.Required(CONF_API_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+                NAME_FIELD: TextSelector(),
+                probatio.Required(CONF_API_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             }),
             errors={"base": error} if error else {},
         )

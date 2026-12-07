@@ -8,7 +8,7 @@ from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DATA_COORDINATORS, DATA_HUB_ENTITIES, DOMAIN
+from .const import CONF_INSTANCE, DATA_COORDINATORS, DATA_HUB_ENTITIES, DATA_REFRESH_LISTENERS, DOMAIN
 from .device import hub_device_info
 
 WINDOWS = (("rolling", "Five-hour usage"), ("weekly", "Weekly usage"), ("monthly", "Monthly usage"))
@@ -16,7 +16,11 @@ WINDOWS = (("rolling", "Five-hour usage"), ("weekly", "Weekly usage"), ("monthly
 
 async def async_setup_entry(hass, entry, async_add_entities):
     """Add the current provider's sensors, plus the shared refresh timer once."""
-    async_add_entities(GoUsageSensor(entry.runtime_data, key, name) for key, name in WINDOWS)
+    instance = entry.data.get(CONF_INSTANCE)
+    async_add_entities(
+        GoUsageSensor(entry.runtime_data, key, name, instance, entry.title)
+        for key, name in WINDOWS
+    )
 
     domain_data = hass.data[DOMAIN]
     created = domain_data.setdefault(DATA_HUB_ENTITIES, set())
@@ -32,14 +36,28 @@ class GoUsageSensor(CoordinatorEntity, SensorEntity):
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:chart-donut"
-    _attr_device_info = {"identifiers": {(DOMAIN, "opencode_go")}, "name": "OpenCode Go",
-                         "manufacturer": "OpenCode"}
 
-    def __init__(self, coordinator, key, name):
+    def __init__(self, coordinator, key, name, instance, title):
         super().__init__(coordinator)
         self._key = key
         self._attr_name = name
-        self._attr_unique_id = f"opencode_go_{key}_usage"
+        if instance:
+            # One device per login, so several accounts stay distinguishable.
+            self._attr_device_info = {
+                "identifiers": {(DOMAIN, f"opencode_go_{instance}")},
+                "name": title or "OpenCode Go",
+                "manufacturer": "OpenCode",
+            }
+            self._attr_unique_id = f"{instance}_opencode_go_{key}_usage"
+        else:
+            # The entry created before multiple logins keep its identity, so the
+            # existing entities and their statistics survive the upgrade.
+            self._attr_device_info = {
+                "identifiers": {(DOMAIN, "opencode_go")},
+                "name": title or "OpenCode Go",
+                "manufacturer": "OpenCode",
+            }
+            self._attr_unique_id = f"opencode_go_{key}_usage"
 
     @property
     def native_value(self):
@@ -77,8 +95,10 @@ class NextRefreshSensor(SensorEntity):
         self.hass = hass
 
     async def async_added_to_hass(self) -> None:
-        for coordinator in list(self.hass.data[DOMAIN][DATA_COORDINATORS]):
-            self.async_on_remove(coordinator.async_add_listener(self._handle_change))
+        # A list, not per-coordinator listeners: logins can be added later.
+        listeners = self.hass.data[DOMAIN].setdefault(DATA_REFRESH_LISTENERS, [])
+        listeners.append(self._handle_change)
+        self.async_on_remove(lambda: listeners.remove(self._handle_change))
         self.async_on_remove(
             self.hass.data[DOMAIN]["settings"].async_add_listener(self._handle_change)
         )

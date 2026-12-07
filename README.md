@@ -17,9 +17,15 @@ monthly windows. Each includes `status`, `resets_at`, and an estimated
 `window_started_at`. Monthly start is estimated as one calendar month before
 reset; the provider does not supply that start. Forecasts are estimates.
 
-One Go account is supported per Home Assistant instance in this prototype:
-the usage API does not provide an immutable account ID. Reauthentication
-retains sensor identities. Other providers will use separate configuration entries.
+**Several Go logins can coexist.** Each configuration entry is one account and
+gets its own device, named after the entry (default `OpenCode Go`), with its own
+three sensors. Add another account by running the setup flow again; rename an
+entry in the UI to tell the accounts apart. Entering the same API key twice is
+refused. The usage API exposes no account identifier, so the name is the only
+thing that distinguishes them — pick something meaningful.
+
+Reauthentication keeps an entry's identity, so sensor IDs and statistics
+survive a key rotation.
 
 ## Settings and controls
 

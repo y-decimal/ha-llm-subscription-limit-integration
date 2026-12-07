@@ -3,7 +3,7 @@
 from homeassistant.const import CONF_API_KEY, Platform
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DATA_COORDINATORS, DATA_SETTINGS, DOMAIN
+from .const import DATA_COORDINATORS, DATA_REFRESH_LISTENERS, DATA_SETTINGS, DOMAIN
 from .coordinator import GoCoordinator
 from .providers.opencode_go import OpenCodeGoClient
 from .settings import Settings
@@ -27,6 +27,14 @@ async def async_setup_entry(hass, entry):
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     domain_data[DATA_COORDINATORS].add(coordinator)
+    listeners = domain_data.setdefault(DATA_REFRESH_LISTENERS, [])
+
+    def _notify_hub() -> None:
+        # Hub entities exist once but must follow every provider entry.
+        for callback in list(listeners):
+            callback()
+
+    entry.async_on_unload(coordinator.async_add_listener(_notify_hub))
 
     def _interval_changed() -> None:
         # Assigning update_interval reschedules the next refresh.
