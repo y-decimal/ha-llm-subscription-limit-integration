@@ -3,6 +3,8 @@
 DOMAIN = "llm_subscription_limits"
 PROVIDER_GO = "opencode_go"
 CONF_PROVIDER = "provider"
+CONF_KIND = "kind"
+KIND_SETTINGS = "settings"
 
 CONF_INSTANCE = "instance_id"
 CONF_SCAN_INTERVAL = "scan_interval"
