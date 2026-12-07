@@ -2,6 +2,7 @@
 
 from homeassistant.config_entries import SOURCE_IMPORT
 from homeassistant.const import CONF_API_KEY, Platform
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
@@ -74,6 +75,19 @@ async def async_setup_entry(hass, entry):
 
     await hass.config_entries.async_forward_entry_setups(entry, PROVIDER_PLATFORMS)
     return True
+
+
+async def async_remove_config_entry_device(hass, config_entry, device_entry) -> bool:
+    """Allow deleting a hub device only when nothing is attached to it.
+
+    A settings device used to be created by a provider entry. When that stopped,
+    the old device stayed behind with no entities; this lets it be removed while
+    refusing to drop a device that is actually in use.
+    """
+    if device_entry.identifiers != {(DOMAIN, "hub")}:
+        return False
+    registry = er.async_get(hass)
+    return not er.async_entries_for_device(registry, device_entry.id, include_disabled_entities=True)
 
 
 async def async_unload_entry(hass, entry):
