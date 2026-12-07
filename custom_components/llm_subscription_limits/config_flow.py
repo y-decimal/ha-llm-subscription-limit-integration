@@ -9,7 +9,7 @@ from homeassistant.const import CONF_API_KEY, CONF_NAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .const import CONF_INSTANCE, CONF_PROVIDER, DOMAIN, PROVIDER_GO
+from .const import CONF_INSTANCE, CONF_KIND, CONF_PROVIDER, DOMAIN, KIND_SETTINGS, PROVIDER_GO
 
 # probatio is the current schema library; fall back to a required field if this
 # build has no Optional helper, so the module still imports on older versions.
@@ -35,6 +35,15 @@ class SubscriptionFlow(config_entries.ConfigFlow, domain=DOMAIN):
         except ProviderError:
             return "cannot_connect"
         return None
+
+    async def async_step_import(self, import_data=None):
+        """Create the integration-wide settings entry automatically."""
+        await self.async_set_unique_id(f"{DOMAIN}_settings")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title="LLM Subscription Limits",
+            data={CONF_KIND: KIND_SETTINGS},
+        )
 
     async def async_step_user(self, user_input=None):
         """Set up another Go login, named so the accounts stay distinguishable."""

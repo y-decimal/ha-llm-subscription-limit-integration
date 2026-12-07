@@ -5,7 +5,6 @@ from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import callback
 
 from .const import (
-    DATA_HUB_ENTITIES,
     DATA_SETTINGS,
     DOMAIN,
     MAX_SCAN_INTERVAL,
@@ -15,12 +14,8 @@ from .device import hub_device_info
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Add the poll interval once, not once per provider entry."""
+    """Add the poll interval; this platform is only set up for the settings entry."""
     domain_data = hass.data[DOMAIN]
-    created = domain_data.setdefault(DATA_HUB_ENTITIES, set())
-    if "number" in created:
-        return
-    created.add("number")
     async_add_entities([PollIntervalNumber(domain_data[DATA_SETTINGS])])
 
 

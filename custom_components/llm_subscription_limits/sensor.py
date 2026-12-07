@@ -8,25 +8,23 @@ from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_INSTANCE, DATA_COORDINATORS, DATA_HUB_ENTITIES, DATA_REFRESH_LISTENERS, DOMAIN
+from .const import CONF_INSTANCE, CONF_KIND, DATA_COORDINATORS, DATA_REFRESH_LISTENERS, DOMAIN, KIND_SETTINGS
 from .device import hub_device_info
 
 WINDOWS = (("rolling", "Five-hour usage"), ("weekly", "Weekly usage"), ("monthly", "Monthly usage"))
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Add the current provider's sensors, plus the shared refresh timer once."""
+    """Usage sensors for a login, or the shared timer for the settings entry."""
+    if entry.data.get(CONF_KIND) == KIND_SETTINGS:
+        async_add_entities([NextRefreshSensor(hass)])
+        return
+
     instance = entry.data.get(CONF_INSTANCE)
     async_add_entities(
         GoUsageSensor(entry.runtime_data, key, name, instance, entry.title)
         for key, name in WINDOWS
     )
-
-    domain_data = hass.data[DOMAIN]
-    created = domain_data.setdefault(DATA_HUB_ENTITIES, set())
-    if "next_refresh" not in created:
-        created.add("next_refresh")
-        async_add_entities([NextRefreshSensor(hass)])
 
 
 class GoUsageSensor(CoordinatorEntity, SensorEntity):

@@ -29,9 +29,10 @@ survive a key rotation.
 
 ## Settings and controls
 
-Each provider is a **device** (`OpenCode Go`) holding its usage sensors.
-Integration-wide settings live on a separate **service device**,
-`LLM Subscription Limits`, so they are not named after one provider:
+Each login is a **device** (`OpenCode Go`, `OpenCode Backup`, …) holding its
+usage sensors. Integration-wide settings live in their **own config entry**,
+`LLM Subscription Limits`, which owns the service device — so the settings never
+appear nested under a particular login:
 
 | Entity | What it does |
 |---|---|

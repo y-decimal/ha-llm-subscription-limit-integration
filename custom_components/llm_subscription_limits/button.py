@@ -3,17 +3,13 @@
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
 
-from .const import DATA_COORDINATORS, DATA_HUB_ENTITIES, DOMAIN
+from .const import DATA_COORDINATORS, DOMAIN
 from .device import hub_device_info
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Add the refresh button once, not once per provider entry."""
+    """Add the refresh button; this platform is only set up for the settings entry."""
     domain_data = hass.data[DOMAIN]
-    created = domain_data.setdefault(DATA_HUB_ENTITIES, set())
-    if "button" in created:
-        return
-    created.add("button")
     async_add_entities([RefreshNowButton(hass)])
 
 

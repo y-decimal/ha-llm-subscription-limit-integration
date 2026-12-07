@@ -13,5 +13,4 @@ STORAGE_VERSION = 1
 
 DATA_SETTINGS = "settings"
 DATA_COORDINATORS = "coordinators"
-DATA_HUB_ENTITIES = "hub_entities"
 DATA_REFRESH_LISTENERS = "refresh_listeners"
